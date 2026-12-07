@@ -1,5 +1,78 @@
--- Kill Tab (i never know where it stars)
 
+local Players = game:GetService("Players")
+local VirtualUser = game:GetService("VirtualUser")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local CoreGui = game:GetService("CoreGui")
+
+local player = Players.LocalPlayer
+local displayName = player.DisplayName or player.Name
+
+local Services = {
+	Players = Players,
+	VirtualUser = VirtualUser,
+	RunService = RunService,
+	ReplicatedStorage = ReplicatedStorage,
+	Workspace = Workspace
+}
+
+local PlayerData = {
+	Camera = Workspace.CurrentCamera,
+	Humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+}
+
+local function preventAFK()
+	VirtualUser:Button2Down(Vector2.new(0, 0), Workspace.CurrentCamera.CFrame)
+	task.wait(1)
+	VirtualUser:Button2Up(Vector2.new(0, 0), Workspace.CurrentCamera.CFrame)
+	print("Anti-AFK: Prevented kick")
+end
+
+player.Idled:Connect(preventAFK)
+print("Anti-AFK ativado!")
+
+local library = loadstring(game:HttpGet("https://raw.githubusercontent.com/SadOz8/U/main/I", true))()
+
+local window = library:AddWindow("Jens Priv| - Bienvenido " .. displayName, {
+	main_color = Color3.fromRGB(0, 0, 0),
+	background_color = Color3.fromRGB(5, 5, 5),
+	secondary_color = Color3.fromRGB(10, 10, 10),
+	min_size = Vector2.new(650, 870),
+	can_resize = false,
+})
+
+local function applyDarkAndTransparentBottom()
+	task.spawn(function()
+		task.wait(0.2)
+		for _, gui in ipairs(CoreGui:GetChildren()) do
+			if gui:IsA("ScreenGui") then
+				for _, obj in ipairs(gui:GetDescendants()) do
+					if obj:IsA("Frame") or obj:IsA("ScrollingFrame") then
+						obj.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+						local nameLower = string.lower(obj.Name)
+						if string.find(nameLower, "bottom", 1, true)
+							or string.find(nameLower, "footer", 1, true)
+							or string.find(nameLower, "container", 1, true) then
+							obj.BackgroundTransparency = 1
+						end
+					elseif obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+						obj.TextColor3 = Color3.fromRGB(255, 255, 255)
+					end
+				end
+			end
+		end
+	end)
+end
+
+applyDarkAndTransparentBottom()
+
+local Tabs = {}
+local autokillWindow = window:AddTab("autokill")
+Tabs.Autokill = autokillWindow
+Tabs.Killing = autokillWindow
+
+-- Kill Tab (i never know where it stars)
 
 local function checkCharacter()
 	if not Services.Players.LocalPlayer.Character then
@@ -18,18 +91,18 @@ local function gettool()
 	Services.Players.LocalPlayer.muscleEvent:FireServer("punch", "rightHand")
 end
 
-local function isPlayerAlive(player)
-	return player and player.Character and player.Character:FindFirstChild("HumanoidRootPart") and 
-		player.Character:FindFirstChild("Humanoid") and player.Character.Humanoid.Health > 0
+local function isPlayerAlive(targetPlayer)
+	return targetPlayer and targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart") and
+		targetPlayer.Character:FindFirstChild("Humanoid") and targetPlayer.Character.Humanoid.Health > 0
 end
 
-local function isSpawnProtected(player)
-	if not player or not player.Character then return false end
-	if player.Character:FindFirstChildOfClass("ForceField")
-		or player.Character:FindFirstChild("spawnProtectionHighlight") then
+local function isSpawnProtected(targetPlayer)
+	if not targetPlayer or not targetPlayer.Character then return false end
+	if targetPlayer.Character:FindFirstChildOfClass("ForceField")
+		or targetPlayer.Character:FindFirstChild("spawnProtectionHighlight") then
 		return true
 	end
-	local protectedUntil = player.Character:GetAttribute("SpawnProtectedUntil")
+	local protectedUntil = targetPlayer.Character:GetAttribute("SpawnProtectedUntil")
 	return typeof(protectedUntil) == "number" and Services.Workspace:GetServerTimeNow() < protectedUntil
 end
 
@@ -64,7 +137,7 @@ local function touchAndPunchTarget(target, heightOffset)
 
 	local character = getLocalCombatCharacter()
 	local targetRoot = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
-	local targetHumanoid = target.Character and target.Character:FindFirstChildOfClass("Humanoid")
+	local targetHumanoid = target.Character and target.Character:FindFirstChild("Humanoid")
 	if not character or not targetRoot or not targetHumanoid or isSpawnProtected(target) then return false, false end
 
 	local hand = character:FindFirstChild("LeftHand") or character:FindFirstChild("RightHand")
@@ -419,16 +492,16 @@ _G.deathRingEnabled = false
 _G.killAllGeneration = (_G.killAllGeneration or 0) + 1
 _G.killListGeneration = (_G.killListGeneration or 0) + 1
 
-local function isWhitelisted(player)
+local function isWhitelisted(targetPlayer)
 	for _, name in ipairs(_G.whitelistedPlayers) do
-		if name:lower() == player.Name:lower() then return true end
+		if name:lower() == targetPlayer.Name:lower() then return true end
 	end
 	return false
 end
 
-local function isBlacklisted(player)
+local function isBlacklisted(targetPlayer)
 	for _, name in ipairs(_G.blacklistedPlayers) do
-		if name:lower() == player.Name:lower() then return true end
+		if name:lower() == targetPlayer.Name:lower() then return true end
 	end
 	return false
 end
@@ -455,15 +528,15 @@ Tabs.Killing:AddSwitch("Kill Everyone", function(bool)
 	task.spawn(function()
 		while _G.killAll and _G.killAllGeneration == generation do
 			local foundTarget = false
-			for _, player in ipairs(Services.Players:GetPlayers()) do
+			for _, targetPlayer in ipairs(Services.Players:GetPlayers()) do
 				if not _G.killAll or _G.killAllGeneration ~= generation then break end
-				if player ~= Services.Players.LocalPlayer
-					and not isWhitelisted(player)
-					and isPlayerAlive(player)
-					and not isSpawnProtected(player) then
+				if targetPlayer ~= Services.Players.LocalPlayer
+					and not isWhitelisted(targetPlayer)
+					and isPlayerAlive(targetPlayer)
+					and not isSpawnProtected(targetPlayer) then
 					foundTarget = true
-					attackPlayerWithLimit(player, 4, function()
-						return _G.killAll and _G.killAllGeneration == generation and not isWhitelisted(player)
+					attackPlayerWithLimit(targetPlayer, 4, function()
+						return _G.killAll and _G.killAllGeneration == generation and not isWhitelisted(targetPlayer)
 					end, 3.5)
 				end
 			end
@@ -478,32 +551,32 @@ end)
 
 Tabs.Killing:AddSwitch("Whitelist Friends", function(bool)
 	_G.whitelistFriends = bool
-	
+
 	if bool then
-		for _, player in pairs(Services.Players:GetPlayers()) do
-			if player ~= Services.Players.LocalPlayer and player:IsFriendsWith(Services.Players.LocalPlayer.UserId) then
-				if not isWhitelisted(player) then 
-					table.insert(_G.whitelistedPlayers, player.Name) 
+		for _, targetPlayer in pairs(Services.Players:GetPlayers()) do
+			if targetPlayer ~= Services.Players.LocalPlayer and targetPlayer:IsFriendsWith(Services.Players.LocalPlayer.UserId) then
+				if not isWhitelisted(targetPlayer) then
+					table.insert(_G.whitelistedPlayers, targetPlayer.Name)
 				end
 			end
 		end
-		
-		_G.friendWhitelistConnection = Services.Players.PlayerAdded:Connect(function(player)
-			if _G.whitelistFriends and player:IsFriendsWith(Services.Players.LocalPlayer.UserId) then
-				if not isWhitelisted(player) then
-					table.insert(_G.whitelistedPlayers, player.Name)
+
+		_G.friendWhitelistConnection = Services.Players.PlayerAdded:Connect(function(targetPlayer)
+			if _G.whitelistFriends and targetPlayer:IsFriendsWith(Services.Players.LocalPlayer.UserId) then
+				if not isWhitelisted(targetPlayer) then
+					table.insert(_G.whitelistedPlayers, targetPlayer.Name)
 				end
 			end
 		end)
-		
+
 		_G.friendCheckLoop = task.spawn(function()
 			while _G.whitelistFriends do
 				task.wait(3)
-				for _, player in pairs(Services.Players:GetPlayers()) do
-					if player ~= Services.Players.LocalPlayer and player:IsFriendsWith(Services.Players.LocalPlayer.UserId) then
-						if not isWhitelisted(player) then
-							table.insert(_G.whitelistedPlayers, player.Name)
-							print("Neuer Freund zur Whitelist hinzugefügt:", player.Name)
+				for _, targetPlayer in pairs(Services.Players:GetPlayers()) do
+					if targetPlayer ~= Services.Players.LocalPlayer and targetPlayer:IsFriendsWith(Services.Players.LocalPlayer.UserId) then
+						if not isWhitelisted(targetPlayer) then
+							table.insert(_G.whitelistedPlayers, targetPlayer.Name)
+							print("Neuer Freund zur Whitelist hinzugefügt:", targetPlayer.Name)
 						end
 					end
 				end
@@ -525,9 +598,9 @@ Tabs.Killing:AddLabel("Karma Killing:")
 
 local KarmaKillData = {FarmEvil = false, FarmGood = false, Generation = 0}
 
-local function matchesKarmaMode(player)
-	local goodKarma = player:FindFirstChild("goodKarma")
-	local evilKarma = player:FindFirstChild("evilKarma")
+local function matchesKarmaMode(targetPlayer)
+	local goodKarma = targetPlayer:FindFirstChild("goodKarma")
+	local evilKarma = targetPlayer:FindFirstChild("evilKarma")
 	if not goodKarma or not evilKarma then return false end
 
 	local goodValue = goodKarma.Value or 0
@@ -545,18 +618,18 @@ local function restartKarmaWorker()
 	task.spawn(function()
 		while (KarmaKillData.FarmEvil or KarmaKillData.FarmGood) and KarmaKillData.Generation == generation do
 			local foundTarget = false
-			for _, player in ipairs(Services.Players:GetPlayers()) do
+			for _, targetPlayer in ipairs(Services.Players:GetPlayers()) do
 				if KarmaKillData.Generation ~= generation then break end
-				if player ~= Services.Players.LocalPlayer
-					and not isWhitelisted(player)
-					and isPlayerAlive(player)
-					and not isSpawnProtected(player)
-					and matchesKarmaMode(player) then
+				if targetPlayer ~= Services.Players.LocalPlayer
+					and not isWhitelisted(targetPlayer)
+					and isPlayerAlive(targetPlayer)
+					and not isSpawnProtected(targetPlayer)
+					and matchesKarmaMode(targetPlayer) then
 					foundTarget = true
-					attackPlayerWithLimit(player, 4, function()
+					attackPlayerWithLimit(targetPlayer, 4, function()
 						return KarmaKillData.Generation == generation
-							and not isWhitelisted(player)
-							and matchesKarmaMode(player)
+							and not isWhitelisted(targetPlayer)
+							and matchesKarmaMode(targetPlayer)
 					end, 3.5)
 				end
 			end
@@ -579,8 +652,6 @@ Tabs.Killing:AddSwitch("Farm Good Karma", function(state)
 	restartKarmaWorker()
 end)
 
-
-
 Tabs.Killing:AddLabel("Target Killing:")
 
 local removeKilllistDropdown
@@ -595,17 +666,17 @@ local blacklistDropdown = Tabs.Killing:AddDropdown("Add to Killlist", function(s
 	end
 end)
 
-for _, player in ipairs(Services.Players:GetPlayers()) do
-	if player ~= Services.Players.LocalPlayer then
-		whitelistDropdown:Add(player.DisplayName .. " | " .. player.Name)
-		blacklistDropdown:Add(player.DisplayName .. " | " .. player.Name)
+for _, targetPlayer in ipairs(Services.Players:GetPlayers()) do
+	if targetPlayer ~= Services.Players.LocalPlayer then
+		whitelistDropdown:Add(targetPlayer.DisplayName .. " | " .. targetPlayer.Name)
+		blacklistDropdown:Add(targetPlayer.DisplayName .. " | " .. targetPlayer.Name)
 	end
 end
 
-Services.Players.PlayerAdded:Connect(function(player)
-	if player ~= Services.Players.LocalPlayer then
-		whitelistDropdown:Add(player.DisplayName .. " | " .. player.Name)
-		blacklistDropdown:Add(player.DisplayName .. " | " .. player.Name)
+Services.Players.PlayerAdded:Connect(function(targetPlayer)
+	if targetPlayer ~= Services.Players.LocalPlayer then
+		whitelistDropdown:Add(targetPlayer.DisplayName .. " | " .. targetPlayer.Name)
+		blacklistDropdown:Add(targetPlayer.DisplayName .. " | " .. targetPlayer.Name)
 	end
 end)
 
@@ -669,13 +740,13 @@ Tabs.Killing:AddSwitch("Kill List", function(bool)
 	task.spawn(function()
 		while _G.killBlacklistedOnly and _G.killListGeneration == generation do
 			local target = nil
-			for _, player in ipairs(Services.Players:GetPlayers()) do
+			for _, targetPlayer in ipairs(Services.Players:GetPlayers()) do
 				if not _G.killBlacklistedOnly or _G.killListGeneration ~= generation then break end
-				if player ~= Services.Players.LocalPlayer
-					and isBlacklisted(player)
-					and isPlayerAlive(player)
-					and not isSpawnProtected(player) then
-					target = player
+				if targetPlayer ~= Services.Players.LocalPlayer
+					and isBlacklisted(targetPlayer)
+					and isPlayerAlive(targetPlayer)
+					and not isSpawnProtected(targetPlayer) then
+					target = targetPlayer
 					break
 				end
 			end
@@ -723,20 +794,20 @@ local function stopSpectating()
 		SpectateData.CurrentTargetConnection:Disconnect()
 		SpectateData.CurrentTargetConnection = nil
 	end
-	
+
 	if SpectateData.CameraMonitorLoop then
 		SpectateData.CameraMonitorLoop = false
 	end
 
-	local localPlayer = Services.Players.LocalPlayer
-	if localPlayer.Character then
-		local humanoid = localPlayer.Character:FindFirstChildOfClass("Humanoid")
+	local lp = Services.Players.LocalPlayer
+	if lp.Character then
+		local humanoid = lp.Character:FindFirstChildOfClass("Humanoid")
 		if humanoid then
 			PlayerData.Camera.CameraSubject = humanoid
 			PlayerData.Camera.CameraType = Enum.CameraType.Custom
 		end
 	end
-	
+
 	if PlayerData.Humanoid then
 		PlayerData.Camera.CameraSubject = PlayerData.Humanoid
 	end
@@ -747,9 +818,9 @@ local function startCameraMonitor()
 		SpectateData.CameraMonitorLoop = false
 		task.wait(0.3)
 	end
-	
+
 	SpectateData.CameraMonitorLoop = true
-	
+
 	task.spawn(function()
 		while SpectateData.CameraMonitorLoop do
 			task.wait(0.2)
@@ -770,37 +841,37 @@ local function startCameraMonitor()
 	end)
 end
 
-local function updateSpectateTarget(player)
-	if not player then
+local function updateSpectateTarget(targetPlayer)
+	if not targetPlayer then
 		if SpectateData.SelectedPlayerUserId then
 			for _, p in ipairs(Services.Players:GetPlayers()) do
 				if p.UserId == SpectateData.SelectedPlayerUserId then
-					player = p
-					SpectateData.SelectedPlayer = player
+					targetPlayer = p
+					SpectateData.SelectedPlayer = targetPlayer
 					break
 				end
 			end
 		end
-		
-		if not player and getgenv().SpectateState.SavedUserId then
+
+		if not targetPlayer and getgenv().SpectateState.SavedUserId then
 			for _, p in ipairs(Services.Players:GetPlayers()) do
 				if p.UserId == getgenv().SpectateState.SavedUserId then
-					player = p
-					SpectateData.SelectedPlayer = player
+					targetPlayer = p
+					SpectateData.SelectedPlayer = targetPlayer
 					SpectateData.SelectedPlayerUserId = p.UserId
 					break
 				end
 			end
 		end
-		
-		if not player then
+
+		if not targetPlayer then
 			stopSpectating()
 			return
 		end
 	end
 
-	SpectateData.SelectedPlayerUserId = player.UserId
-	SpectateData.SelectedPlayer = player
+	SpectateData.SelectedPlayerUserId = targetPlayer.UserId
+	SpectateData.SelectedPlayer = targetPlayer
 
 	if SpectateData.CurrentTargetConnection then
 		SpectateData.CurrentTargetConnection:Disconnect()
@@ -808,21 +879,21 @@ local function updateSpectateTarget(player)
 	end
 
 	local function setCamera(char)
-		if not SpectateData.Spectating or SpectateData.SelectedPlayerUserId ~= player.UserId then
+		if not SpectateData.Spectating or SpectateData.SelectedPlayerUserId ~= targetPlayer.UserId then
 			return
 		end
 		local humanoid = char:WaitForChild("Humanoid", 3)
-		if humanoid and SpectateData.Spectating and SpectateData.SelectedPlayerUserId == player.UserId then
+		if humanoid and SpectateData.Spectating and SpectateData.SelectedPlayerUserId == targetPlayer.UserId then
 			PlayerData.Camera.CameraSubject = humanoid
 		end
 	end
-	
-	if player.Character then
-		setCamera(player.Character)
+
+	if targetPlayer.Character then
+		setCamera(targetPlayer.Character)
 	end
-	
-	SpectateData.CurrentTargetConnection = player.CharacterAdded:Connect(function(newChar)
-		if SpectateData.Spectating and SpectateData.SelectedPlayerUserId == player.UserId then
+
+	SpectateData.CurrentTargetConnection = targetPlayer.CharacterAdded:Connect(function(newChar)
+		if SpectateData.Spectating and SpectateData.SelectedPlayerUserId == targetPlayer.UserId then
 			setCamera(newChar)
 		end
 	end)
@@ -833,14 +904,14 @@ local function updatePlayerList()
 end
 
 local specsdropdown = Tabs.Killing:AddDropdown("Choose Player", function(text)
-	for _, player in ipairs(updatePlayerList()) do
-		local optionText = player.DisplayName .. " | " .. player.Name
+	for _, targetPlayer in ipairs(updatePlayerList()) do
+		local optionText = targetPlayer.DisplayName .. " | " .. targetPlayer.Name
 		if text == optionText then
-			SpectateData.SelectedPlayer = player
-			SpectateData.SelectedPlayerUserId = player.UserId
-			getgenv().SpectateState.SavedUserId = player.UserId
+			SpectateData.SelectedPlayer = targetPlayer
+			SpectateData.SelectedPlayerUserId = targetPlayer.UserId
+			getgenv().SpectateState.SavedUserId = targetPlayer.UserId
 			if SpectateData.Spectating then
-				updateSpectateTarget(player)
+				updateSpectateTarget(targetPlayer)
 			end
 			break
 		end
@@ -860,9 +931,9 @@ Tabs.Killing:AddSwitch("Spectate", function(bool)
 	else
 		stopSpectating()
 		task.wait(0.1)
-		local localPlayer = Services.Players.LocalPlayer
-		if localPlayer.Character then
-			local humanoid = localPlayer.Character:FindFirstChildOfClass("Humanoid")
+		local lp = Services.Players.LocalPlayer
+		if lp.Character then
+			local humanoid = lp.Character:FindFirstChildOfClass("Humanoid")
 			if humanoid then
 				PlayerData.Camera.CameraSubject = humanoid
 			end
@@ -871,30 +942,30 @@ Tabs.Killing:AddSwitch("Spectate", function(bool)
 	end
 end)
 
-for _, player in ipairs(updatePlayerList()) do
-	specsdropdown:Add(player.DisplayName .. " | " .. player.Name)
+for _, targetPlayer in ipairs(updatePlayerList()) do
+	specsdropdown:Add(targetPlayer.DisplayName .. " | " .. targetPlayer.Name)
 end
 
-Services.Players.PlayerAdded:Connect(function(player)
-	specsdropdown:Add(player.DisplayName .. " | " .. player.Name)
-	if getgenv().SpectateState.IsSpectating and getgenv().SpectateState.SavedUserId == player.UserId then
+Services.Players.PlayerAdded:Connect(function(targetPlayer)
+	specsdropdown:Add(targetPlayer.DisplayName .. " | " .. targetPlayer.Name)
+	if getgenv().SpectateState.IsSpectating and getgenv().SpectateState.SavedUserId == targetPlayer.UserId then
 		SpectateData.Spectating = true
-		SpectateData.SelectedPlayer = player
-		SpectateData.SelectedPlayerUserId = player.UserId
-		updateSpectateTarget(player)
+		SpectateData.SelectedPlayer = targetPlayer
+		SpectateData.SelectedPlayerUserId = targetPlayer.UserId
+		updateSpectateTarget(targetPlayer)
 	end
 end)
 
-Services.Players.PlayerRemoving:Connect(function(player)
-	if player.UserId == SpectateData.SelectedPlayerUserId then
+Services.Players.PlayerRemoving:Connect(function(targetPlayer)
+	if targetPlayer.UserId == SpectateData.SelectedPlayerUserId then
 		if SpectateData.Spectating then
 			stopSpectating()
 
 			SpectateData.SelectedPlayer = nil
 			SpectateData.CurrentTargetConnection = nil
-			
-			local localPlayer = Services.Players.LocalPlayer
-			if localPlayer.Character and PlayerData.Humanoid then
+
+			local lp = Services.Players.LocalPlayer
+			if lp.Character and PlayerData.Humanoid then
 				PlayerData.Camera.CameraSubject = PlayerData.Humanoid
 			end
 		end
@@ -910,9 +981,9 @@ SpectateData.LocalPlayerRespawnConnection = Services.Players.LocalPlayer.Charact
 	if humanoid then
 		PlayerData.Humanoid = humanoid
 	end
-	
+
 	task.wait(0.5)
-	
+
 	if getgenv().SpectateState.IsSpectating then
 		SpectateData.Spectating = true
 		updateSpectateTarget()
@@ -1066,13 +1137,13 @@ Tabs.Killing:AddSwitch("Toggle Ring", function(bool)
 
 			local centerCFrame = KillAura.CenterCFrame
 			local attackedPlayer = false
-			for _, player in ipairs(Services.Players:GetPlayers()) do
+			for _, targetPlayer in ipairs(Services.Players:GetPlayers()) do
 				if not _G.deathRingEnabled or KillAura.Generation ~= generation then break end
-				local targetRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-				if player ~= Services.Players.LocalPlayer
-					and not isWhitelisted(player)
-					and isPlayerAlive(player)
-					and not isSpawnProtected(player)
+				local targetRoot = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+				if targetPlayer ~= Services.Players.LocalPlayer
+					and not isWhitelisted(targetPlayer)
+					and isPlayerAlive(targetPlayer)
+					and not isSpawnProtected(targetPlayer)
 					and targetRoot
 					and (centerCFrame.Position - targetRoot.Position).Magnitude <= _G.deathRingRange then
 					attackedPlayer = true
@@ -1080,11 +1151,11 @@ Tabs.Killing:AddSwitch("Toggle Ring", function(bool)
 					KillAura.CenterCFrame = centerCFrame
 					updateKillAuraRing()
 
-					attackPlayerWithLimit(player, 4, function()
-						local currentTargetRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+					attackPlayerWithLimit(targetPlayer, 4, function()
+						local currentTargetRoot = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
 						return _G.deathRingEnabled
 							and KillAura.Generation == generation
-							and not isWhitelisted(player)
+							and not isWhitelisted(targetPlayer)
 							and currentTargetRoot
 							and (centerCFrame.Position - currentTargetRoot.Position).Magnitude <= _G.deathRingRange
 					end, 3.5)
